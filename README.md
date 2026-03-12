@@ -194,6 +194,29 @@ npm run build
 
 Output is written to `dist/`. The folder is fully self-contained and can be served from any static file host.
 
+### Deploy to GitHub Pages
+
+Deploy manually to the `gh-pages` branch using the `gh-pages` package:
+
+```bash
+npm install
+npm run deploy
+```
+
+This builds with the correct base path and publishes `dist/` to the `gh-pages` branch.
+
+In GitHub repo settings, set:
+
+1. **Settings → Pages**
+2. **Source**: Deploy from a branch
+3. **Branch**: `gh-pages` (root)
+
+Your app will be available at:
+
+```
+https://<username>.github.io/<repository-name>/
+```
+
 ---
 
 ## Privacy
