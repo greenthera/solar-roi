@@ -18,6 +18,8 @@ import {
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
 import type { YearlyData } from '../utils/roiCalculator';
+import type { Translations } from '../i18n/translations';
+import { formatCurrency } from '../utils/formatters';
 
 ChartJS.register(
   CategoryScale,
@@ -37,11 +39,13 @@ interface SavingsChartProps {
   currencySymbol: string;
   primaryColor: string;
   secondaryColor: string;
+  locale: string;
+  translations: Translations;
   onChartReady?: (dataURL: string) => void; // for PDF export
 }
 
 export const SavingsChart = React.forwardRef<ChartJS, SavingsChartProps>(
-  ({ yearlyData, systemCost, currencySymbol, primaryColor, secondaryColor, onChartReady }, ref) => {
+  ({ yearlyData, systemCost, currencySymbol, primaryColor, secondaryColor, locale, translations, onChartReady }, ref) => {
     const internalRef = useRef<ChartJS<'line'>>(null);
 
     // Notify parent with PNG data URL when chart renders (used for PDF)
@@ -56,7 +60,7 @@ export const SavingsChart = React.forwardRef<ChartJS, SavingsChartProps>(
       return () => clearTimeout(timer);
     }, [yearlyData, onChartReady]);
 
-    const labels = yearlyData.map((d) => `Yr ${d.year}`);
+    const labels = yearlyData.map((d) => `${translations.calc.yr} ${d.year}`);
     const cumulativeValues = yearlyData.map((d) => d.cumulativeSavings);
 
     const positiveColor = secondaryColor || '#0ea5e9';
@@ -69,7 +73,7 @@ export const SavingsChart = React.forwardRef<ChartJS, SavingsChartProps>(
       labels,
       datasets: [
         {
-          label: `Net Cash Position (${currencySymbol})`,
+          label: `${translations.calc.netCol.replace('{symbol}', currencySymbol)}`,
           data: cumulativeValues,
           fill: true,
           tension: 0.35,
@@ -91,7 +95,7 @@ export const SavingsChart = React.forwardRef<ChartJS, SavingsChartProps>(
         },
         // Zero baseline
         {
-          label: 'Break-Even Line',
+          label: translations.calc.breakEven,
           data: yearlyData.map(() => 0),
           borderColor: '#94a3b8',
           borderWidth: 1.5,
@@ -120,7 +124,7 @@ export const SavingsChart = React.forwardRef<ChartJS, SavingsChartProps>(
             label: (ctx) => {
               if (ctx.datasetIndex === 1) return '';
               const val = ctx.raw as number;
-              return ` ${currencySymbol}${Math.abs(val).toLocaleString()} ${val >= 0 ? '(profit)' : '(recovering)'}`;
+              return ` ${formatCurrency(Math.abs(val), currencySymbol, locale)} ${val >= 0 ? `(${translations.pdf.profit.toLowerCase()})` : `(${translations.pdf.recovering.toLowerCase()})`}`;
             },
           },
         },
@@ -135,7 +139,7 @@ export const SavingsChart = React.forwardRef<ChartJS, SavingsChartProps>(
           ticks: {
             font: { size: 11 },
             color: '#64748b',
-            callback: (val) => `${currencySymbol}${Number(val).toLocaleString()}`,
+            callback: (val) => formatCurrency(Number(val), currencySymbol, locale),
           },
         },
       },
@@ -145,7 +149,7 @@ export const SavingsChart = React.forwardRef<ChartJS, SavingsChartProps>(
       <div className="relative">
         {breakEvenIdx >= 0 && (
           <div className="absolute top-2 right-3 text-xs font-medium text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 z-10">
-            Break-even: Year {yearlyData[breakEvenIdx]?.year}
+            {translations.calc.breakEvenYear.replace('{year}', String(yearlyData[breakEvenIdx]?.year))}
           </div>
         )}
         <Line

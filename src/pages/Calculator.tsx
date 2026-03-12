@@ -1,31 +1,29 @@
-// ─── ROI Calculator Page ──────────────────────────────────────────────────────
-
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
-  Sun,
-  Zap,
-  TrendingUp,
-  DollarSign,
-  Clock,
-  Leaf,
-  Download,
-  Share2,
-  RefreshCw,
   ChevronDown,
   ChevronUp,
+  Clock,
+  DollarSign,
+  Download,
   Info,
+  Leaf,
+  RefreshCw,
+  Share2,
+  Sun,
+  TrendingUp,
+  Zap,
 } from 'lucide-react';
 import { SavingsChart } from '../components/SavingsChart';
 import { useCalculator } from '../hooks/useCalculator';
+import { useTranslation } from '../i18n';
 import { generatePDF } from '../utils/pdfGenerator';
+import { formatCurrency, formatNumber } from '../utils/formatters';
 import type { CompanySettings } from '../utils/storage';
-import { formatCurrency } from '../utils/roiCalculator';
 
 interface CalculatorProps {
   settings: CompanySettings;
 }
 
-// ── Input field component ─────────────────────────────────────────────────────
 interface InputFieldProps {
   label: string;
   value: number;
@@ -36,26 +34,37 @@ interface InputFieldProps {
   suffix?: string;
   prefix?: string;
   tooltip?: string;
+  rtl: boolean;
 }
 
 const InputField: React.FC<InputFieldProps> = ({
-  label, value, onChange, min, max, step = 1, suffix, prefix, tooltip,
+  label,
+  value,
+  onChange,
+  min,
+  max,
+  step = 1,
+  suffix,
+  prefix,
+  tooltip,
+  rtl,
 }) => {
   const [showTip, setShowTip] = useState(false);
+
   return (
     <div className="group">
-      <label className="flex items-center gap-1 text-xs font-medium text-slate-500 mb-1.5">
+      <label className="mb-1.5 flex items-center gap-1 text-xs font-medium text-slate-500">
         {label}
         {tooltip && (
           <span className="relative">
             <Info
               size={12}
-              className="text-slate-400 cursor-help"
+              className="cursor-help text-slate-400"
               onMouseEnter={() => setShowTip(true)}
               onMouseLeave={() => setShowTip(false)}
             />
             {showTip && (
-              <span className="absolute bottom-full left-0 mb-1 w-52 bg-slate-800 text-white text-xs p-2 rounded-lg z-50 shadow-lg leading-relaxed">
+              <span className={`absolute bottom-full mb-1 w-52 rounded-lg bg-slate-800 p-2 text-xs leading-relaxed text-white shadow-lg ${rtl ? 'right-0' : 'left-0'}`}>
                 {tooltip}
               </span>
             )}
@@ -64,7 +73,7 @@ const InputField: React.FC<InputFieldProps> = ({
       </label>
       <div className="relative flex items-center">
         {prefix && (
-          <span className="absolute left-3 text-slate-500 text-sm font-medium pointer-events-none">
+          <span className={`pointer-events-none absolute text-sm font-medium text-slate-500 ${rtl ? 'right-3' : 'left-3'}`}>
             {prefix}
           </span>
         )}
@@ -75,20 +84,20 @@ const InputField: React.FC<InputFieldProps> = ({
           max={max}
           step={step}
           onChange={(e) => {
-            const v = parseFloat(e.target.value);
-            if (!isNaN(v)) onChange(v);
+            const nextValue = parseFloat(e.target.value);
+            if (!Number.isNaN(nextValue)) onChange(nextValue);
           }}
           className={`
-            w-full border border-slate-200 rounded-lg py-2.5 text-sm text-slate-800
-            bg-white focus:outline-none focus:ring-2 focus:border-transparent
-            transition-all hover:border-slate-300
-            ${prefix ? 'pl-8 pr-3' : 'pl-3 pr-3'}
-            ${suffix ? 'pr-16' : ''}
+            w-full rounded-lg border border-slate-200 bg-white py-2.5 text-sm text-slate-800
+            transition-all hover:border-slate-300 focus:border-transparent focus:outline-none focus:ring-2
+            ${prefix ? rtl ? 'pr-8 pl-3' : 'pl-8 pr-3' : 'px-3'}
+            ${suffix ? rtl ? 'pl-16' : 'pr-16' : ''}
+            ${rtl ? 'text-right' : ''}
           `}
           style={{ '--tw-ring-color': 'var(--color-brand-primary)' } as React.CSSProperties}
         />
         {suffix && (
-          <span className="absolute right-3 text-slate-400 text-xs pointer-events-none font-medium">
+          <span className={`pointer-events-none absolute text-xs font-medium text-slate-400 ${rtl ? 'left-3' : 'right-3'}`}>
             {suffix}
           </span>
         )}
@@ -97,7 +106,6 @@ const InputField: React.FC<InputFieldProps> = ({
   );
 };
 
-// ── Stat card component ───────────────────────────────────────────────────────
 interface StatCardProps {
   label: string;
   value: string;
@@ -108,35 +116,34 @@ interface StatCardProps {
 }
 
 const StatCard: React.FC<StatCardProps> = ({ label, value, sub, icon, accent, large }) => (
-  <div className="bg-white rounded-xl border border-slate-100 p-4 shadow-sm hover:shadow-md transition-shadow">
-    <div className="flex items-start justify-between mb-3">
+  <div className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm transition-shadow hover:shadow-md">
+    <div className="mb-3 flex items-start justify-between">
       <div
-        className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-        style={{ backgroundColor: accent + '18' }}
+        className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg"
+        style={{ backgroundColor: `${accent}18` }}
       >
         <span style={{ color: accent }}>{icon}</span>
       </div>
     </div>
-    <p className="text-xs font-medium text-slate-500 mb-1">{label}</p>
-    <p
-      className={`font-bold text-slate-800 leading-none ${large ? 'text-2xl' : 'text-xl'}`}
-    >
+    <p className="mb-1 text-xs font-medium text-slate-500">{label}</p>
+    <p className={`leading-none text-slate-800 ${large ? 'text-2xl font-bold' : 'text-xl font-bold'}`}>
       {value}
     </p>
-    {sub && <p className="text-xs text-slate-400 mt-1">{sub}</p>}
+    {sub && <p className="mt-1 text-xs text-slate-400">{sub}</p>}
   </div>
 );
 
-// ── Main Calculator component ─────────────────────────────────────────────────
 export const Calculator: React.FC<CalculatorProps> = ({ settings }) => {
   const { inputs, results, setInput, resetInputs, shareURL } = useCalculator(settings);
-  const [chartDataURL, setChartDataURL] = useState<string>('');
+  const { t } = useTranslation();
+  const [chartDataURL, setChartDataURL] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [copied, setCopied] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
 
+  const rtl = t.dir === 'rtl';
   const sym = settings.currencySymbol || '$';
 
   const handleChartReady = useCallback((dataURL: string) => {
@@ -151,6 +158,7 @@ export const Calculator: React.FC<CalculatorProps> = ({ settings }) => {
         inputs,
         results,
         settings,
+        translations: t,
         chartImageDataURL: chartDataURL,
         customerName,
         customerAddress,
@@ -163,308 +171,312 @@ export const Calculator: React.FC<CalculatorProps> = ({ settings }) => {
   const handleShare = () => {
     navigator.clipboard.writeText(shareURL).then(() => {
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      window.setTimeout(() => setCopied(false), 2000);
     });
   };
 
   const paybackDisplay =
     results && results.paybackPeriod < 100
-      ? `${results.paybackPeriod.toFixed(1)} yrs`
-      : '—';
+      ? `${formatNumber(results.paybackPeriod, t.locale, 1)} ${t.calc.yr}`
+      : t.calc.notAvailable;
 
   return (
-    <div className="max-w-7xl mx-auto">
-      {/* Page header */}
+    <div className="mx-auto max-w-7xl">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Solar ROI Calculator</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Enter system parameters below to generate a full financial analysis.
-        </p>
+        <h1 className="text-2xl font-bold text-slate-800">{t.calc.title}</h1>
+        <p className="mt-1 text-sm text-slate-500">{t.calc.subtitle}</p>
       </div>
 
-      <div className="flex flex-col xl:flex-row gap-6">
-        {/* ── LEFT PANEL: Inputs ──────────────────────────────────────────── */}
-        <div className="xl:w-96 flex-shrink-0 space-y-5">
-          {/* Customer info (optional) */}
-          <div className="bg-white rounded-xl border border-slate-100 p-5 shadow-sm">
-            <h2 className="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
+      <div className="flex flex-col gap-6 xl:flex-row">
+        <div className="space-y-5 xl:w-96 xl:flex-shrink-0">
+          <div className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
+            <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700">
               <span
-                className="w-5 h-5 rounded flex items-center justify-center text-white text-xs"
+                className="flex h-5 w-5 items-center justify-center rounded text-xs text-white"
                 style={{ backgroundColor: 'var(--color-brand-primary)' }}
-              >1</span>
-              Customer (optional)
+              >
+                1
+              </span>
+              {t.calc.customerInfo} ({t.common.optional})
             </h2>
             <div className="space-y-3">
               <div>
-                <label className="text-xs font-medium text-slate-500 mb-1.5 block">
-                  Customer Name
+                <label className="mb-1.5 block text-xs font-medium text-slate-500">
+                  {t.calc.customerName}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. John Smith"
+                  placeholder={t.calc.customerNamePlaceholder}
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:border-transparent hover:border-slate-300 transition-all"
+                  className={`w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800 transition-all hover:border-slate-300 focus:border-transparent focus:outline-none focus:ring-2 ${rtl ? 'text-right' : ''}`}
                   style={{ '--tw-ring-color': 'var(--color-brand-primary)' } as React.CSSProperties}
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-slate-500 mb-1.5 block">
-                  Customer Address
+                <label className="mb-1.5 block text-xs font-medium text-slate-500">
+                  {t.calc.customerAddress}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 45 Main St, Springfield"
+                  placeholder={t.calc.customerAddressPlaceholder}
                   value={customerAddress}
                   onChange={(e) => setCustomerAddress(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:border-transparent hover:border-slate-300 transition-all"
+                  className={`w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800 transition-all hover:border-slate-300 focus:border-transparent focus:outline-none focus:ring-2 ${rtl ? 'text-right' : ''}`}
                   style={{ '--tw-ring-color': 'var(--color-brand-primary)' } as React.CSSProperties}
                 />
               </div>
             </div>
           </div>
 
-          {/* System parameters */}
-          <div className="bg-white rounded-xl border border-slate-100 p-5 shadow-sm">
-            <h2 className="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
+          <div className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
+            <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700">
               <span
-                className="w-5 h-5 rounded flex items-center justify-center text-white text-xs"
+                className="flex h-5 w-5 items-center justify-center rounded text-xs text-white"
                 style={{ backgroundColor: 'var(--color-brand-primary)' }}
-              >2</span>
-              System Parameters
+              >
+                2
+              </span>
+              {t.calc.systemParams}
             </h2>
             <div className="space-y-4">
               <InputField
-                label="System Size"
+                label={t.calc.systemSize}
                 value={inputs.systemSize}
-                onChange={(v) => {
-                  setInput('systemSize', v);
-                  setInput('systemCost', v * settings.defaultCostPerKW);
+                onChange={(value) => {
+                  setInput('systemSize', value);
+                  setInput('systemCost', value * settings.defaultCostPerKW);
                 }}
                 min={0.5}
                 step={0.5}
                 suffix="kWp"
-                tooltip="Total installed solar panel capacity in kilowatt-peak."
+                tooltip={t.calc.tooltipSystemSize}
+                rtl={rtl}
               />
               <InputField
-                label="Installation Cost"
+                label={t.calc.systemCost}
                 value={inputs.systemCost}
-                onChange={(v) => setInput('systemCost', v)}
+                onChange={(value) => setInput('systemCost', value)}
                 min={0}
                 step={100}
                 prefix={sym}
-                tooltip="Total cost to install the solar system, including hardware and labour."
+                tooltip={t.calc.tooltipSystemCost}
+                rtl={rtl}
               />
               <InputField
-                label="Cost per kW"
+                label={t.calc.costPerKw}
                 value={Math.round(inputs.systemCost / (inputs.systemSize || 1))}
-                onChange={(v) => setInput('systemCost', v * inputs.systemSize)}
+                onChange={(value) => setInput('systemCost', value * inputs.systemSize)}
                 min={0}
                 step={50}
                 prefix={sym}
                 suffix="/kW"
-                tooltip="Automatically updated when you change system size or total cost."
+                tooltip={t.calc.tooltipCostPerKw}
+                rtl={rtl}
               />
               <InputField
-                label="Electricity Price"
+                label={t.calc.electricityPrice}
                 value={inputs.electricityPrice}
-                onChange={(v) => setInput('electricityPrice', v)}
+                onChange={(value) => setInput('electricityPrice', value)}
                 min={0}
                 step={0.01}
                 prefix={sym}
                 suffix="/kWh"
-                tooltip="Current retail electricity price from the grid."
+                tooltip={t.calc.tooltipElectricityPrice}
+                rtl={rtl}
               />
               <InputField
-                label="Export Tariff"
+                label={t.calc.exportTariff}
                 value={inputs.exportTariff}
-                onChange={(v) => setInput('exportTariff', v)}
+                onChange={(value) => setInput('exportTariff', value)}
                 min={0}
                 step={0.01}
                 prefix={sym}
                 suffix="/kWh"
-                tooltip="Payment received per kWh exported to the grid (net metering)."
+                tooltip={t.calc.tooltipExportTariff}
+                rtl={rtl}
               />
               <InputField
-                label="Self-Consumption"
+                label={t.calc.selfConsumption}
                 value={inputs.selfConsumption}
-                onChange={(v) => setInput('selfConsumption', Math.min(100, Math.max(0, v)))}
+                onChange={(value) => setInput('selfConsumption', Math.min(100, Math.max(0, value)))}
                 min={0}
                 max={100}
                 step={5}
                 suffix="%"
-                tooltip="Percentage of generated solar power consumed on-site vs exported."
+                tooltip={t.calc.tooltipSelfConsumption}
+                rtl={rtl}
               />
             </div>
           </div>
 
-          {/* Advanced assumptions (collapsible) */}
-          <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+          <div className="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm">
             <button
-              className="w-full flex items-center justify-between px-5 py-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-              onClick={() => setShowAdvanced((v) => !v)}
+              className="flex w-full items-center justify-between px-5 py-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              onClick={() => setShowAdvanced((value) => !value)}
             >
               <span className="flex items-center gap-2">
                 <span
-                  className="w-5 h-5 rounded flex items-center justify-center text-white text-xs"
+                  className="flex h-5 w-5 items-center justify-center rounded text-xs text-white"
                   style={{ backgroundColor: 'var(--color-brand-secondary)' }}
-                >3</span>
-                Advanced Assumptions
+                >
+                  3
+                </span>
+                {t.calc.advancedSettings}
               </span>
               {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
             {showAdvanced && (
-              <div className="px-5 pb-5 space-y-4 border-t border-slate-100">
+              <div className="space-y-4 border-t border-slate-100 px-5 pb-5">
                 <div className="pt-4">
                   <InputField
-                    label="Specific Yield"
+                    label={t.calc.specificYield}
                     value={inputs.specificYield}
-                    onChange={(v) => setInput('specificYield', v)}
+                    onChange={(value) => setInput('specificYield', value)}
                     min={100}
                     step={50}
                     suffix="kWh/kWp/yr"
-                    tooltip="Expected annual energy generation per kWp installed. Varies by location and climate."
+                    tooltip={t.calc.tooltipSpecificYield}
+                    rtl={rtl}
                   />
                 </div>
                 <InputField
-                  label="Panel Degradation"
+                  label={t.calc.panelDegradation}
                   value={inputs.degradationRate}
-                  onChange={(v) => setInput('degradationRate', v)}
+                  onChange={(value) => setInput('degradationRate', value)}
                   min={0}
                   max={5}
                   step={0.1}
                   suffix="% / yr"
-                  tooltip="Annual reduction in panel output due to aging. Typically 0.3%–0.7%."
+                  tooltip={t.calc.tooltipDegradation}
+                  rtl={rtl}
                 />
                 <InputField
-                  label="Electricity Inflation"
+                  label={t.calc.electricityInflation}
                   value={inputs.electricityInflation}
-                  onChange={(v) => setInput('electricityInflation', v)}
+                  onChange={(value) => setInput('electricityInflation', value)}
                   min={0}
                   max={30}
                   step={0.5}
                   suffix="% / yr"
-                  tooltip="Expected annual increase in grid electricity prices."
+                  tooltip={t.calc.tooltipInflation}
+                  rtl={rtl}
                 />
                 <InputField
-                  label="System Lifetime"
+                  label={t.calc.systemLifetime}
                   value={inputs.systemLifetime}
-                  onChange={(v) => setInput('systemLifetime', v)}
+                  onChange={(value) => setInput('systemLifetime', value)}
                   min={5}
                   max={50}
                   step={1}
-                  suffix="years"
-                  tooltip="Expected operational lifetime of the solar system."
+                  suffix={t.common.years}
+                  tooltip={t.calc.tooltipLifetime}
+                  rtl={rtl}
                 />
               </div>
             )}
           </div>
 
-          {/* Action buttons */}
           <div className="flex gap-3">
             <button
               onClick={() => resetInputs(settings)}
-              className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
+              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
             >
               <RefreshCw size={15} />
-              Reset
+              {t.calc.resetInputs}
             </button>
             <button
               onClick={handleShare}
-              className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
+              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
             >
               <Share2 size={15} />
-              {copied ? 'Copied!' : 'Share'}
+              {copied ? t.calc.linkCopied : t.calc.shareLink}
             </button>
             <button
               onClick={handleExportPDF}
               disabled={!results || pdfLoading}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white rounded-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+              className="flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               style={{ backgroundColor: 'var(--color-brand-primary)' }}
             >
               <Download size={15} />
-              {pdfLoading ? 'Generating…' : 'Export PDF'}
+              {pdfLoading ? t.calc.generatingPdf : t.calc.exportPDF}
             </button>
           </div>
         </div>
 
-        {/* ── RIGHT PANEL: Results ─────────────────────────────────────────── */}
-        <div className="flex-1 min-w-0 space-y-5">
+        <div className="min-w-0 flex-1 space-y-5">
           {results ? (
             <>
-              {/* Key metric cards */}
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
                 <StatCard
-                  label="Annual Generation"
-                  value={`${Math.round(results.annualGeneration).toLocaleString()} kWh`}
-                  sub="Year 1 output"
+                  label={t.calc.annualGeneration}
+                  value={`${formatNumber(results.annualGeneration, t.locale)} kWh`}
+                  sub={t.calc.year1Output}
                   icon={<Sun size={20} />}
                   accent={settings.primaryColor || '#f59e0b'}
                   large
                 />
                 <StatCard
-                  label="Annual Savings"
-                  value={formatCurrency(results.annualSavings, sym)}
-                  sub="Year 1 savings"
+                  label={t.calc.annualSavings}
+                  value={formatCurrency(results.annualSavings, sym, t.locale)}
+                  sub={t.calc.year1Savings}
                   icon={<Zap size={20} />}
                   accent={settings.secondaryColor || '#0ea5e9'}
                   large
                 />
                 <StatCard
-                  label="Payback Period"
+                  label={t.calc.paybackPeriod}
                   value={paybackDisplay}
-                  sub="Simple payback"
+                  sub={t.calc.simplePayback}
                   icon={<Clock size={20} />}
                   accent="#8b5cf6"
                 />
                 <StatCard
-                  label="Total Savings"
-                  value={formatCurrency(results.totalSavings, sym)}
-                  sub={`Over ${inputs.systemLifetime} years`}
+                  label={t.calc.totalSavings}
+                  value={formatCurrency(results.totalSavings, sym, t.locale)}
+                  sub={t.calc.overYears.replace('{years}', String(inputs.systemLifetime))}
                   icon={<TrendingUp size={20} />}
                   accent={settings.primaryColor || '#f59e0b'}
                 />
                 <StatCard
-                  label="Net Profit"
-                  value={formatCurrency(results.netProfit, sym)}
-                  sub="After system cost"
+                  label={t.calc.netProfit}
+                  value={formatCurrency(results.netProfit, sym, t.locale)}
+                  sub={t.calc.afterSystemCost}
                   icon={<DollarSign size={20} />}
                   accent={results.netProfit >= 0 ? '#22c55e' : '#ef4444'}
                 />
                 <StatCard
-                  label="ROI"
-                  value={`${results.roi.toFixed(0)}%`}
-                  sub="Return on investment"
+                  label={t.calc.roiPercent}
+                  value={`${formatNumber(results.roi, t.locale, 0)}%`}
+                  sub={t.calc.returnOnInvestment}
                   icon={<TrendingUp size={20} />}
                   accent={results.roi >= 0 ? '#22c55e' : '#ef4444'}
                 />
               </div>
 
-              {/* CO2 reduction banner */}
-              <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-5 py-4 flex items-center gap-4">
-                <div className="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center flex-shrink-0">
+              <div className="flex items-center gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4">
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-emerald-100">
                   <Leaf size={22} className="text-emerald-600" />
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-emerald-800">
-                    {results.co2Reduction.toFixed(1)} tonnes CO₂ avoided
+                    {t.calc.co2Reduction}: {formatNumber(results.co2Reduction, t.locale, 1)} {t.common.tonnes}
                   </p>
-                  <p className="text-xs text-emerald-600 mt-0.5">
-                    Over {inputs.systemLifetime} years — equivalent to planting ~{Math.round(results.co2Reduction * 45)} trees
+                  <p className="mt-0.5 text-xs text-emerald-600">
+                    {t.calc.co2Trees
+                      .replace('{years}', String(inputs.systemLifetime))
+                      .replace('{trees}', formatNumber(Math.round(results.co2Reduction * 45), t.locale))}
                   </p>
                 </div>
               </div>
 
-              {/* Savings chart */}
-              <div className="bg-white rounded-xl border border-slate-100 p-5 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-sm font-semibold text-slate-700">
-                    Cumulative Savings Over System Lifetime
-                  </h2>
+              <div className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-slate-700">{t.calc.cumulativeSavings}</h2>
                   <div className="flex items-center gap-4 text-xs text-slate-500">
                     <span className="flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 bg-slate-400 border-dashed inline-block" />
-                      Break-even
+                      <span className="inline-block h-0.5 w-3 border-dashed bg-slate-400" />
+                      {t.calc.breakEven}
                     </span>
                   </div>
                 </div>
@@ -474,46 +486,38 @@ export const Calculator: React.FC<CalculatorProps> = ({ settings }) => {
                   currencySymbol={sym}
                   primaryColor={settings.primaryColor || '#f59e0b'}
                   secondaryColor={settings.secondaryColor || '#0ea5e9'}
+                  locale={t.locale}
+                  translations={t}
                   onChartReady={handleChartReady}
                 />
               </div>
 
-              {/* Year-by-year table */}
-              <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-100">
-                  <h2 className="text-sm font-semibold text-slate-700">Year-by-Year Breakdown</h2>
+              <div className="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm">
+                <div className="border-b border-slate-100 px-5 py-4">
+                  <h2 className="text-sm font-semibold text-slate-700">{t.calc.yearlyBreakdown}</h2>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr
-                        className="text-xs font-semibold text-white"
-                        style={{ backgroundColor: 'var(--color-brand-primary)' }}
-                      >
-                        <th className="px-4 py-3 text-left">Year</th>
-                        <th className="px-4 py-3 text-right">Generation (kWh)</th>
-                        <th className="px-4 py-3 text-right">Savings ({sym})</th>
-                        <th className="px-4 py-3 text-right">Net Position ({sym})</th>
+                      <tr className="text-xs font-semibold text-white" style={{ backgroundColor: 'var(--color-brand-primary)' }}>
+                        <th className={`px-4 py-3 ${rtl ? 'text-right' : 'text-left'}`}>{t.calc.yearCol}</th>
+                        <th className="px-4 py-3 text-right">{t.calc.generationCol}</th>
+                        <th className="px-4 py-3 text-right">{t.calc.savingsCol.replace('{symbol}', sym)}</th>
+                        <th className="px-4 py-3 text-right">{t.calc.netCol.replace('{symbol}', sym)}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {results.yearlyData.map((row, i) => (
+                      {results.yearlyData.map((row, index) => (
                         <tr
                           key={row.year}
-                          className={`border-b border-slate-50 ${i % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'} hover:bg-slate-50 transition-colors`}
+                          className={`border-b border-slate-50 transition-colors hover:bg-slate-50 ${index % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}`}
                         >
-                          <td className="px-4 py-2.5 font-medium text-slate-700">{row.year}</td>
-                          <td className="px-4 py-2.5 text-right text-slate-600">
-                            {Math.round(row.generation).toLocaleString()}
-                          </td>
-                          <td className="px-4 py-2.5 text-right text-slate-600">
-                            {Math.round(row.savings).toLocaleString()}
-                          </td>
-                          <td
-                            className={`px-4 py-2.5 text-right font-semibold ${row.cumulativeSavings >= 0 ? 'text-emerald-600' : 'text-red-500'}`}
-                          >
+                          <td className={`px-4 py-2.5 font-medium text-slate-700 ${rtl ? 'text-right' : ''}`}>{row.year}</td>
+                          <td className="px-4 py-2.5 text-right text-slate-600">{formatNumber(row.generation, t.locale)}</td>
+                          <td className="px-4 py-2.5 text-right text-slate-600">{formatNumber(row.savings, t.locale)}</td>
+                          <td className={`px-4 py-2.5 text-right font-semibold ${row.cumulativeSavings >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
                             {row.cumulativeSavings >= 0 ? '+' : ''}
-                            {Math.round(row.cumulativeSavings).toLocaleString()}
+                            {formatNumber(row.cumulativeSavings, t.locale)}
                           </td>
                         </tr>
                       ))}
@@ -523,12 +527,8 @@ export const Calculator: React.FC<CalculatorProps> = ({ settings }) => {
               </div>
             </>
           ) : (
-            // Empty state
-            <div className="flex flex-col items-center justify-center h-80 bg-white rounded-xl border border-slate-100 shadow-sm">
-              <Sun size={48} className="text-slate-200 mb-4" />
-              <p className="text-slate-400 text-sm">
-                Enter system parameters to see the analysis
-              </p>
+            <div className="rounded-xl border border-slate-100 bg-white p-5 text-sm text-slate-500 shadow-sm">
+              {t.common.loading}
             </div>
           )}
         </div>

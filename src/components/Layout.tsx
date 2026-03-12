@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { Sidebar, type Page } from './Sidebar';
+import { LanguageSelector } from './LanguageSelector';
+import { useTranslation } from '../i18n';
 
 interface LayoutProps {
   currentPage: Page;
@@ -21,9 +23,10 @@ export const Layout: React.FC<LayoutProps> = ({
   children,
 }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { t } = useTranslation();
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50">
+    <div className="flex h-screen overflow-hidden bg-slate-50" dir={t.dir}>
       <Sidebar
         currentPage={currentPage}
         onNavigate={onNavigate}
@@ -38,7 +41,12 @@ export const Layout: React.FC<LayoutProps> = ({
       <main className="flex-1 overflow-y-auto min-w-0">
         {/* Top bar (visible on mobile to provide context) */}
         <div className="lg:hidden h-14" /> {/* spacer for fixed hamburger */}
-        <div className="p-4 md:p-6 lg:p-8">{children}</div>
+        <div className="p-4 md:p-6 lg:p-8">
+          <div className="mb-5 flex items-center justify-end">
+            <LanguageSelector />
+          </div>
+          {children}
+        </div>
       </main>
     </div>
   );

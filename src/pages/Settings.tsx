@@ -1,13 +1,21 @@
-// ─── Company Settings Page ────────────────────────────────────────────────────
-
 import React, { useRef, useState } from 'react';
 import {
-  Building2, Palette, Globe, Sun, TrendingUp,
-  Upload, Download, Save, Check, AlertCircle, RotateCcw,
+  AlertCircle,
+  Building2,
+  Check,
+  Download,
+  Globe,
+  Palette,
+  RotateCcw,
+  Save,
+  Sun,
+  TrendingUp,
+  Upload,
 } from 'lucide-react';
 import countriesData from '../data/countries.json';
-import { exportSettings, importSettings } from '../utils/storage';
+import { useTranslation } from '../i18n';
 import type { UseSettingsReturn } from '../hooks/useSettings';
+import { exportSettings, importSettings } from '../utils/storage';
 
 type CountriesData = Record<string, {
   name: string;
@@ -25,32 +33,29 @@ interface SettingsProps {
   settingsHook: UseSettingsReturn;
 }
 
-// ── Section wrapper ───────────────────────────────────────────────────────────
 const Section: React.FC<{
   title: string;
   icon: React.ReactNode;
   children: React.ReactNode;
 }> = ({ title, icon, children }) => (
-  <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
-    <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+  <div className="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm">
+    <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/50 px-6 py-4">
       <span className="text-slate-500">{icon}</span>
       <h2 className="text-sm font-semibold text-slate-700">{title}</h2>
     </div>
-    <div className="p-6 space-y-5">{children}</div>
+    <div className="space-y-5 p-6">{children}</div>
   </div>
 );
 
-// ── Form field helpers ────────────────────────────────────────────────────────
 const Field: React.FC<{
   label: string;
   children: React.ReactNode;
   hint?: string;
-  half?: boolean;
-}> = ({ label, children, hint, half }) => (
-  <div className={half ? 'w-full' : ''}>
-    <label className="block text-xs font-medium text-slate-500 mb-1.5">{label}</label>
+}> = ({ label, children, hint }) => (
+  <div>
+    <label className="mb-1.5 block text-xs font-medium text-slate-500">{label}</label>
     {children}
-    {hint && <p className="text-xs text-slate-400 mt-1">{hint}</p>}
+    {hint && <p className="mt-1 text-xs text-slate-400">{hint}</p>}
   </div>
 );
 
@@ -59,13 +64,14 @@ const TextInput: React.FC<{
   onChange: (v: string) => void;
   placeholder?: string;
   type?: string;
-}> = ({ value, onChange, placeholder, type = 'text' }) => (
+  rtl: boolean;
+}> = ({ value, onChange, placeholder, type = 'text', rtl }) => (
   <input
     type={type}
     value={value}
     placeholder={placeholder}
     onChange={(e) => onChange(e.target.value)}
-    className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:border-transparent hover:border-slate-300 transition-all"
+    className={`w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 transition-all hover:border-slate-300 focus:border-transparent focus:outline-none focus:ring-2 ${rtl ? 'text-right' : ''}`}
     style={{ '--tw-ring-color': 'var(--color-brand-primary)' } as React.CSSProperties}
   />
 );
@@ -78,10 +84,13 @@ const NumberInput: React.FC<{
   step?: number;
   suffix?: string;
   prefix?: string;
-}> = ({ value, onChange, min, max, step = 1, suffix, prefix }) => (
+  rtl: boolean;
+}> = ({ value, onChange, min, max, step = 1, suffix, prefix, rtl }) => (
   <div className="relative flex items-center">
     {prefix && (
-      <span className="absolute left-3 text-slate-500 text-sm pointer-events-none">{prefix}</span>
+      <span className={`pointer-events-none absolute text-sm text-slate-500 ${rtl ? 'right-3' : 'left-3'}`}>
+        {prefix}
+      </span>
     )}
     <input
       type="number"
@@ -90,38 +99,41 @@ const NumberInput: React.FC<{
       max={max}
       step={step}
       onChange={(e) => {
-        const v = parseFloat(e.target.value);
-        if (!isNaN(v)) onChange(v);
+        const nextValue = parseFloat(e.target.value);
+        if (!Number.isNaN(nextValue)) onChange(nextValue);
       }}
-      className={`w-full border border-slate-200 rounded-lg py-2.5 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:border-transparent hover:border-slate-300 transition-all ${prefix ? 'pl-8' : 'pl-3'} ${suffix ? 'pr-14' : 'pr-3'}`}
+      className={`w-full rounded-lg border border-slate-200 bg-white py-2.5 text-sm text-slate-800 transition-all hover:border-slate-300 focus:border-transparent focus:outline-none focus:ring-2 ${prefix ? rtl ? 'pr-8 pl-3' : 'pl-8 pr-3' : 'px-3'} ${suffix ? rtl ? 'pl-14' : 'pr-14' : ''} ${rtl ? 'text-right' : ''}`}
       style={{ '--tw-ring-color': 'var(--color-brand-primary)' } as React.CSSProperties}
     />
     {suffix && (
-      <span className="absolute right-3 text-slate-400 text-xs pointer-events-none font-medium">{suffix}</span>
+      <span className={`pointer-events-none absolute text-xs font-medium text-slate-400 ${rtl ? 'left-3' : 'right-3'}`}>
+        {suffix}
+      </span>
     )}
   </div>
 );
 
-// ── Main Settings page ────────────────────────────────────────────────────────
 export const Settings: React.FC<SettingsProps> = ({ settingsHook }) => {
   const { settings, updateSettings, saveAndPersist, resetToDefaults } = settingsHook;
+  const { t } = useTranslation();
   const [saved, setSaved] = useState(false);
   const [importError, setImportError] = useState('');
   const logoInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const rtl = t.dir === 'rtl';
 
   const handleSave = () => {
     saveAndPersist();
     setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    window.setTimeout(() => setSaved(false), 2000);
   };
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (ev) => {
-      updateSettings({ logoBase64: ev.target?.result as string });
+    reader.onload = (event) => {
+      updateSettings({ logoBase64: event.target?.result as string });
     };
     reader.readAsDataURL(file);
   };
@@ -147,74 +159,69 @@ export const Settings: React.FC<SettingsProps> = ({ settingsHook }) => {
       const imported = await importSettings(file);
       saveAndPersist(imported);
       setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Import failed');
+      window.setTimeout(() => setSaved(false), 2000);
+    } catch {
+      setImportError(t.settings.importError);
     }
     e.target.value = '';
   };
 
-  const twoCol = 'grid grid-cols-1 sm:grid-cols-2 gap-4';
+  const twoCol = 'grid grid-cols-1 gap-4 sm:grid-cols-2';
 
   return (
-    <div className="max-w-3xl mx-auto">
-      {/* Page header */}
-      <div className="flex items-center justify-between mb-6">
+    <div className="mx-auto max-w-3xl">
+      <div className="mb-6 flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Company Settings</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Configure defaults, branding, and regional parameters.
-          </p>
+          <h1 className="text-2xl font-bold text-slate-800">{t.settings.title}</h1>
+          <p className="mt-1 text-sm text-slate-500">{t.settings.subtitle}</p>
         </div>
         <button
           onClick={handleSave}
-          className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white rounded-lg hover:opacity-90 transition-all shadow-sm"
+          className="flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:opacity-90"
           style={{ backgroundColor: 'var(--color-brand-primary)' }}
         >
           {saved ? <Check size={15} /> : <Save size={15} />}
-          {saved ? 'Saved!' : 'Save Settings'}
+          {saved ? t.settings.settingsSaved : t.settings.saveSettings}
         </button>
       </div>
 
       <div className="space-y-5">
-        {/* ── Company Profile ──────────────────────────────────────────────── */}
-        <Section title="Company Profile" icon={<Building2 size={16} />}>
+        <Section title={t.settings.companyProfile} icon={<Building2 size={16} />}>
           <div className={twoCol}>
-            <Field label="Company Name">
+            <Field label={t.settings.companyName}>
               <TextInput
                 value={settings.companyName}
-                onChange={(v) => updateSettings({ companyName: v })}
-                placeholder="Solar Pro"
+                onChange={(value) => updateSettings({ companyName: value })}
+                placeholder={t.settings.companyNamePlaceholder}
+                rtl={rtl}
               />
             </Field>
-
-            {/* Logo upload */}
-            <Field label="Company Logo" hint="PNG or JPG, displayed in sidebar & PDF reports">
+            <Field label={t.settings.logo} hint={t.settings.logoHint}>
               <div className="flex items-center gap-3">
                 {settings.logoBase64 ? (
                   <img
                     src={settings.logoBase64}
-                    alt="Logo preview"
-                    className="w-12 h-12 rounded-lg object-contain border border-slate-200 bg-white p-1"
+                    alt={t.settings.logoPreviewAlt}
+                    className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-contain p-1"
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center bg-slate-50">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-slate-50">
                     <Upload size={18} className="text-slate-400" />
                   </div>
                 )}
                 <div className="flex flex-col gap-1">
                   <button
                     onClick={() => logoInputRef.current?.click()}
-                    className="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors"
+                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
                   >
-                    {settings.logoBase64 ? 'Change Logo' : 'Upload Logo'}
+                    {settings.logoBase64 ? t.settings.changeLogo : t.settings.uploadLogo}
                   </button>
                   {settings.logoBase64 && (
                     <button
                       onClick={() => updateSettings({ logoBase64: '' })}
-                      className="text-xs text-red-500 hover:text-red-600 font-medium"
+                      className="text-xs font-medium text-red-500 hover:text-red-600"
                     >
-                      Remove
+                      {t.settings.removeLogo}
                     </button>
                   )}
                 </div>
@@ -229,260 +236,269 @@ export const Settings: React.FC<SettingsProps> = ({ settingsHook }) => {
             </Field>
           </div>
 
-          <Field label="Address">
+          <Field label={t.settings.address}>
             <TextInput
               value={settings.address}
-              onChange={(v) => updateSettings({ address: v })}
+              onChange={(value) => updateSettings({ address: value })}
               placeholder="123 Solar Street, Sunnyville"
+              rtl={rtl}
             />
           </Field>
 
           <div className={twoCol}>
-            <Field label="Email">
+            <Field label={t.settings.email}>
               <TextInput
                 value={settings.email}
-                onChange={(v) => updateSettings({ email: v })}
+                onChange={(value) => updateSettings({ email: value })}
                 placeholder="info@company.com"
                 type="email"
+                rtl={rtl}
               />
             </Field>
-            <Field label="Phone">
+            <Field label={t.settings.phone}>
               <TextInput
                 value={settings.phone}
-                onChange={(v) => updateSettings({ phone: v })}
+                onChange={(value) => updateSettings({ phone: value })}
                 placeholder="+1 (555) 000-1234"
+                rtl={rtl}
               />
             </Field>
           </div>
 
-          <Field label="Website">
+          <Field label={t.settings.website}>
             <TextInput
               value={settings.website}
-              onChange={(v) => updateSettings({ website: v })}
+              onChange={(value) => updateSettings({ website: value })}
               placeholder="https://company.com"
               type="url"
+              rtl={rtl}
             />
           </Field>
         </Section>
 
-        {/* ── Branding ─────────────────────────────────────────────────────── */}
-        <Section title="Branding" icon={<Palette size={16} />}>
+        <Section title={t.settings.branding} icon={<Palette size={16} />}>
           <div className={twoCol}>
-            <Field label="Primary Brand Color" hint="Used for accents, buttons, chart lines">
+            <Field label={t.settings.primaryColour} hint={t.settings.primaryColourHint}>
               <div className="flex items-center gap-3">
                 <input
                   type="color"
                   value={settings.primaryColor}
                   onChange={(e) => updateSettings({ primaryColor: e.target.value })}
-                  className="w-12 h-10 rounded-lg border border-slate-200 cursor-pointer p-1 bg-white"
+                  className="h-10 w-12 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"
                 />
                 <TextInput
                   value={settings.primaryColor}
-                  onChange={(v) => updateSettings({ primaryColor: v })}
+                  onChange={(value) => updateSettings({ primaryColor: value })}
                   placeholder="#f59e0b"
+                  rtl={rtl}
                 />
               </div>
             </Field>
-            <Field label="Secondary Color" hint="Used for highlights and secondary elements">
+            <Field label={t.settings.secondaryColour} hint={t.settings.secondaryColourHint}>
               <div className="flex items-center gap-3">
                 <input
                   type="color"
                   value={settings.secondaryColor}
                   onChange={(e) => updateSettings({ secondaryColor: e.target.value })}
-                  className="w-12 h-10 rounded-lg border border-slate-200 cursor-pointer p-1 bg-white"
+                  className="h-10 w-12 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"
                 />
                 <TextInput
                   value={settings.secondaryColor}
-                  onChange={(v) => updateSettings({ secondaryColor: v })}
+                  onChange={(value) => updateSettings({ secondaryColor: value })}
                   placeholder="#0ea5e9"
+                  rtl={rtl}
                 />
               </div>
             </Field>
           </div>
 
-          {/* Live branding preview */}
-          <div className="rounded-lg overflow-hidden border border-slate-200">
+          <div className="overflow-hidden rounded-lg border border-slate-200">
             <div
-              className="px-4 py-3 flex items-center justify-between"
+              className="flex items-center justify-between px-4 py-3"
               style={{ backgroundColor: settings.primaryColor }}
             >
-              <span className="text-white font-semibold text-sm">
-                {settings.companyName || 'Solar Pro'}
-              </span>
+              <span className="text-sm font-semibold text-white">{settings.companyName || 'Solar Pro'}</span>
               <span
-                className="text-xs font-medium px-2 py-1 rounded-full"
-                style={{ backgroundColor: settings.secondaryColor, color: 'white' }}
+                className="rounded-full px-2 py-1 text-xs font-medium text-white"
+                style={{ backgroundColor: settings.secondaryColor }}
               >
-                Preview
+                {t.common.preview}
               </span>
             </div>
             <div className="bg-white px-4 py-3 text-xs text-slate-500">
-              Brand color preview — this is how your sidebar and reports will look.
+              {t.settings.brandPreviewHint}
             </div>
           </div>
 
-          <Field label="PDF Report Footer Text">
+          <Field label={t.settings.footerText}>
             <TextInput
               value={settings.footerText}
-              onChange={(v) => updateSettings({ footerText: v })}
-              placeholder="Powered by Solar Pro — Clean Energy Solutions"
+              onChange={(value) => updateSettings({ footerText: value })}
+              placeholder={t.settings.footerTextPlaceholder}
+              rtl={rtl}
             />
           </Field>
         </Section>
 
-        {/* ── Country Configuration ─────────────────────────────────────────── */}
-        <Section title="Country & Currency" icon={<Globe size={16} />}>
-          <Field label="Country Preset" hint="Loads default electricity prices and solar yields for the selected country">
+        <Section title={t.settings.countryPresets} icon={<Globe size={16} />}>
+          <Field label={t.settings.countryPresets}>
             <select
               value={settings.country}
               onChange={(e) => handleCountryChange(e.target.value)}
-              className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 hover:border-slate-300 transition-all cursor-pointer"
+              className={`w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 transition-all hover:border-slate-300 focus:outline-none focus:ring-2 ${rtl ? 'text-right' : ''}`}
               style={{ '--tw-ring-color': 'var(--color-brand-primary)' } as React.CSSProperties}
             >
-              <option value="">— Select country —</option>
-              {Object.entries(countries).map(([key, c]) => (
-                <option key={key} value={key}>{c.name}</option>
+              <option value="">{t.settings.selectCountry}</option>
+              {Object.entries(countries).map(([key, country]) => (
+                <option key={key} value={key}>
+                  {country.name}
+                </option>
               ))}
             </select>
           </Field>
 
           <div className={twoCol}>
-            <Field label="Currency Code">
+            <Field label={t.settings.currency}>
               <TextInput
                 value={settings.currency}
-                onChange={(v) => updateSettings({ currency: v })}
+                onChange={(value) => updateSettings({ currency: value })}
                 placeholder="USD"
+                rtl={rtl}
               />
             </Field>
-            <Field label="Currency Symbol">
+            <Field label={t.settings.currencySymbol}>
               <TextInput
                 value={settings.currencySymbol}
-                onChange={(v) => updateSettings({ currencySymbol: v })}
+                onChange={(value) => updateSettings({ currencySymbol: value })}
                 placeholder="$"
+                rtl={rtl}
               />
             </Field>
           </div>
 
-          <Field label="Default Electricity Price" hint="Pre-filled in the calculator for new quotes">
+          <Field label={t.settings.electricityPrice}>
             <NumberInput
               value={settings.defaultElectricityPrice}
-              onChange={(v) => updateSettings({ defaultElectricityPrice: v })}
+              onChange={(value) => updateSettings({ defaultElectricityPrice: value })}
               min={0}
               step={0.01}
               prefix={settings.currencySymbol}
               suffix="/kWh"
+              rtl={rtl}
             />
           </Field>
         </Section>
 
-        {/* ── Solar Assumptions ─────────────────────────────────────────────── */}
-        <Section title="Solar Assumptions" icon={<Sun size={16} />}>
+        <Section title={t.settings.solarAssumptions} icon={<Sun size={16} />}>
           <div className={twoCol}>
-            <Field label="System Lifetime">
+            <Field label={t.settings.systemLifetime}>
               <NumberInput
                 value={settings.systemLifetime}
-                onChange={(v) => updateSettings({ systemLifetime: v })}
+                onChange={(value) => updateSettings({ systemLifetime: value })}
                 min={5}
                 max={50}
-                suffix="years"
+                suffix={t.common.years}
+                rtl={rtl}
               />
             </Field>
-            <Field label="Panel Degradation">
+            <Field label={t.settings.panelDegradation}>
               <NumberInput
                 value={settings.panelDegradation}
-                onChange={(v) => updateSettings({ panelDegradation: v })}
+                onChange={(value) => updateSettings({ panelDegradation: value })}
                 min={0}
                 max={5}
                 step={0.1}
                 suffix="% / yr"
+                rtl={rtl}
               />
             </Field>
-            <Field label="System Losses" hint="Including wiring, inverter, soiling (informational)">
+            <Field label={t.settings.systemLosses}>
               <NumberInput
                 value={settings.systemLosses}
-                onChange={(v) => updateSettings({ systemLosses: v })}
+                onChange={(value) => updateSettings({ systemLosses: value })}
                 min={0}
                 max={50}
                 suffix="%"
+                rtl={rtl}
               />
             </Field>
-            <Field label="Specific Yield" hint="kWh generated per kWp per year for your region">
+            <Field label={t.settings.specificYield}>
               <NumberInput
                 value={settings.specificYield}
-                onChange={(v) => updateSettings({ specificYield: v })}
+                onChange={(value) => updateSettings({ specificYield: value })}
                 min={100}
                 step={50}
                 suffix="kWh/kWp/yr"
+                rtl={rtl}
               />
             </Field>
           </div>
         </Section>
 
-        {/* ── Financial Assumptions ─────────────────────────────────────────── */}
-        <Section title="Financial Assumptions" icon={<TrendingUp size={16} />}>
+        <Section title={t.settings.financialAssumptions} icon={<TrendingUp size={16} />}>
           <div className={twoCol}>
-            <Field label="Electricity Price Inflation">
+            <Field label={t.settings.electricityInflation}>
               <NumberInput
                 value={settings.electricityInflation}
-                onChange={(v) => updateSettings({ electricityInflation: v })}
+                onChange={(value) => updateSettings({ electricityInflation: value })}
                 min={0}
                 max={30}
                 step={0.5}
                 suffix="% / yr"
+                rtl={rtl}
               />
             </Field>
-            <Field label="Discount Rate" hint="For net present value calculations">
+            <Field label={t.settings.discountRate}>
               <NumberInput
                 value={settings.discountRate}
-                onChange={(v) => updateSettings({ discountRate: v })}
+                onChange={(value) => updateSettings({ discountRate: value })}
                 min={0}
                 max={30}
                 step={0.5}
                 suffix="%"
+                rtl={rtl}
               />
             </Field>
-            <Field label="Default Cost per kW" hint="Used to auto-calculate system cost in calculator">
+            <Field label={t.settings.defaultCostPerKw}>
               <NumberInput
                 value={settings.defaultCostPerKW}
-                onChange={(v) => updateSettings({ defaultCostPerKW: v })}
+                onChange={(value) => updateSettings({ defaultCostPerKW: value })}
                 min={0}
                 step={50}
                 prefix={settings.currencySymbol}
                 suffix="/kW"
+                rtl={rtl}
               />
             </Field>
           </div>
         </Section>
 
-        {/* ── Import / Export ───────────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-6">
-          <h2 className="text-sm font-semibold text-slate-700 mb-1">Settings Portability</h2>
-          <p className="text-xs text-slate-500 mb-5">
-            Export your configuration to move it between devices, or import a previously saved file.
-          </p>
+        <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
+          <h2 className="mb-1 text-sm font-semibold text-slate-700">{t.settings.portabilityTitle}</h2>
+          <p className="mb-5 text-xs text-slate-500">{t.settings.portabilityDescription}</p>
           <div className="flex flex-wrap gap-3">
             <button
               onClick={() => exportSettings(settings)}
-              className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"
+              className="flex items-center gap-2 rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200"
             >
               <Download size={15} />
-              Export settings.json
+              {t.settings.exportSettings}
             </button>
             <button
               onClick={() => importInputRef.current?.click()}
-              className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"
+              className="flex items-center gap-2 rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200"
             >
               <Upload size={15} />
-              Import settings.json
+              {t.settings.importSettings}
             </button>
             <button
               onClick={() => {
-                if (confirm('Reset all settings to factory defaults?')) resetToDefaults();
+                if (window.confirm(t.settings.confirmReset)) resetToDefaults();
               }}
-              className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
+              className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-2.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-100"
             >
               <RotateCcw size={15} />
-              Reset to defaults
+              {t.settings.resetDefaults}
             </button>
             <input
               ref={importInputRef}
@@ -493,22 +509,21 @@ export const Settings: React.FC<SettingsProps> = ({ settingsHook }) => {
             />
           </div>
           {importError && (
-            <div className="mt-3 flex items-center gap-2 text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">
+            <div className="mt-3 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">
               <AlertCircle size={14} />
               {importError}
             </div>
           )}
         </div>
 
-        {/* Sticky save button (bottom) */}
         <div className="flex justify-end pb-4">
           <button
             onClick={handleSave}
-            className="flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white rounded-lg hover:opacity-90 transition-all shadow-md"
+            className="flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-semibold text-white shadow-md transition-all hover:opacity-90"
             style={{ backgroundColor: 'var(--color-brand-primary)' }}
           >
             {saved ? <Check size={15} /> : <Save size={15} />}
-            {saved ? 'All changes saved!' : 'Save All Settings'}
+            {saved ? t.settings.settingsSaved : t.settings.saveSettings}
           </button>
         </div>
       </div>

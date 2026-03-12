@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Sun, Calculator, Settings, Info, Menu, X, type LucideIcon } from 'lucide-react';
+import { useTranslation } from '../i18n';
 
 export type Page = 'calculator' | 'settings' | 'about';
 
@@ -15,12 +16,6 @@ interface SidebarProps {
   onToggle: () => void;
 }
 
-const navItems: { id: Page; label: string; Icon: LucideIcon }[] = [
-  { id: 'calculator', label: 'ROI Calculator', Icon: Calculator },
-  { id: 'settings', label: 'Company Settings', Icon: Settings },
-  { id: 'about', label: 'About', Icon: Info },
-];
-
 export const Sidebar: React.FC<SidebarProps> = ({
   currentPage,
   onNavigate,
@@ -30,6 +25,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpen,
   onToggle,
 }) => {
+  const { t } = useTranslation();
+  const navItems: { id: Page; label: string; Icon: LucideIcon }[] = [
+    { id: 'calculator', label: t.nav.calculator, Icon: Calculator },
+    { id: 'settings', label: t.nav.settings, Icon: Settings },
+    { id: 'about', label: t.nav.about, Icon: Info },
+  ];
+
   return (
     <>
       {/* Mobile overlay */}
@@ -43,10 +45,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Sidebar panel */}
       <aside
         className={`
-          fixed top-0 left-0 h-full w-64 bg-slate-900 text-white z-30
+          fixed top-0 h-full w-64 bg-slate-900 text-white z-30
           flex flex-col transition-transform duration-300
           lg:static lg:translate-x-0
-          ${isOpen ? 'translate-x-0' : '-translate-x-full'}
+          ${t.dir === 'rtl' ? 'right-0' : 'left-0'}
+          ${isOpen ? 'translate-x-0' : t.dir === 'rtl' ? 'translate-x-full' : '-translate-x-full'}
         `}
       >
         {/* Logo / Brand */}
@@ -72,14 +75,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <p className="font-semibold text-sm leading-tight truncate">
               {companyName || 'Solar Pro'}
             </p>
-            <p className="text-xs text-slate-400 mt-0.5">ROI Calculator</p>
+            <p className="text-xs text-slate-400 mt-0.5">{t.nav.calculator}</p>
           </div>
 
           {/* Close button (mobile) */}
           <button
             onClick={onToggle}
-            className="ml-auto lg:hidden text-slate-400 hover:text-white"
-            aria-label="Close menu"
+            className={`lg:hidden text-slate-400 hover:text-white ${t.dir === 'rtl' ? 'mr-auto' : 'ml-auto'}`}
+            aria-label={t.common.close}
           >
             <X size={18} />
           </button>
@@ -122,13 +125,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Footer */}
         <div className="px-5 py-4 border-t border-slate-800 space-y-1">
           <p className="text-xs text-slate-500 text-center">
-            Solar ROI Calculator v1.0
+            {t.nav.title} v1.0
           </p>
           <p className="text-xs text-slate-600 text-center">
-            100% offline
+            {t.nav.offline}
           </p>
           <p className="text-xs text-slate-600 text-center mt-1">
-            Developed by{' '}
+            {t.nav.developed}{' '}
             <a
               href="https://shivantra.com"
               target="_blank"
@@ -144,8 +147,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile hamburger trigger (shown in header when sidebar is closed) */}
       <button
         onClick={onToggle}
-        className="lg:hidden fixed top-4 left-4 z-10 bg-slate-900 text-white p-2 rounded-lg shadow-lg"
-        aria-label="Open menu"
+        className={`lg:hidden fixed top-4 z-10 bg-slate-900 text-white p-2 rounded-lg shadow-lg ${t.dir === 'rtl' ? 'right-4' : 'left-4'}`}
+        aria-label={t.nav.calculator}
       >
         <Menu size={20} />
       </button>

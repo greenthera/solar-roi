@@ -7,8 +7,9 @@ import { Settings } from './pages/Settings';
 import { About } from './pages/About';
 import { useSettings } from './hooks/useSettings';
 import type { Page } from './components/Sidebar';
+import { I18nProvider } from './i18n';
 
-export default function App() {
+const AppShell: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<Page>('calculator');
   const settingsHook = useSettings();
   const { settings } = settingsHook;
@@ -34,5 +35,13 @@ export default function App() {
     >
       {renderPage()}
     </Layout>
+  );
+};
+
+export default function App() {
+  return (
+    <I18nProvider>
+      <AppShell />
+    </I18nProvider>
   );
 }

@@ -5,11 +5,14 @@
 import jsPDF from 'jspdf';
 import type { ROIInputs, ROIResults } from './roiCalculator';
 import type { CompanySettings } from './storage';
+import type { Translations } from '../i18n/translations';
+import { formatDate, formatNumber } from './formatters';
 
 interface PDFOptions {
   inputs: ROIInputs;
   results: ROIResults;
   settings: CompanySettings;
+  translations: Translations;
   chartImageDataURL?: string; // PNG data URL from Chart.js canvas
   customerName?: string;
   customerAddress?: string;
@@ -26,11 +29,8 @@ function hexToRGB(hex: string): [number, number, number] {
 }
 
 /** Format a number with thousand separators */
-function fmt(n: number, decimals = 0): string {
-  return n.toLocaleString(undefined, {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+function fmt(n: number, locale: string, decimals = 0): string {
+  return formatNumber(n, locale, decimals);
 }
 
 // Page constants
@@ -42,13 +42,22 @@ const FOOTER_H = 18;           // reserved at bottom of every page
 const SAFE_BOTTOM = PAGE_H - FOOTER_H - 4;
 
 export async function generatePDF(options: PDFOptions): Promise<void> {
-  const { inputs, results, settings, chartImageDataURL, customerName, customerAddress } = options;
+  const {
+    inputs,
+    results,
+    settings,
+    translations,
+    chartImageDataURL,
+    customerName,
+    customerAddress,
+  } = options;
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
   const [pr, pg, pb] = hexToRGB(settings.primaryColor || '#f59e0b');
   const [sr, sg, sb] = hexToRGB(settings.secondaryColor || '#0ea5e9');
   const sym = settings.currencySymbol || '$';
+  const locale = translations.locale;
 
   // ─────────────────────────────────────────────────────────────────────────
   // Helper: draw page footer on any page (called at the end across all pages)
@@ -63,17 +72,17 @@ export async function generatePDF(options: PDFOptions): Promise<void> {
     doc.setFontSize(7.5);
     doc.setTextColor(100, 110, 120);
     doc.text(
-      settings.footerText || `${settings.companyName} — Solar ROI Report`,
+      settings.footerText || `${settings.companyName} - ${translations.pdf.reportTitle}`,
       MARGIN,
       PAGE_H - 10
     );
-    doc.text(`Page ${pageNum} of ${totalPages}`, PAGE_W - MARGIN, PAGE_H - 10, { align: 'right' });
+    doc.text(`${translations.pdf.page} ${pageNum} ${translations.pdf.of} ${totalPages}`, PAGE_W - MARGIN, PAGE_H - 10, { align: 'right' });
 
     // Shivantra credit line — "Shivantra" is a clickable link in the PDF
     doc.setFontSize(6.5);
     doc.setTextColor(160, 170, 180);
-    const creditText = 'Developed by ';
-    const linkText = 'Shivantra';
+    const creditText = `${translations.pdf.developedBy} `;
+    const linkText = translations.pdf.shivantra;
     const creditW = doc.getTextWidth(creditText);
     const linkW = doc.getTextWidth(linkText);
     const totalW = creditW + linkW;
@@ -140,11 +149,11 @@ export async function generatePDF(options: PDFOptions): Promise<void> {
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
-  doc.text('SOLAR ROI ANALYSIS REPORT', PAGE_W - MARGIN, 20, { align: 'right' });
+  doc.text(translations.pdf.reportTitle, PAGE_W - MARGIN, 20, { align: 'right' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.text(
-    new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }),
+    formatDate(new Date(), locale),
     PAGE_W - MARGIN, 28, { align: 'right' }
   );
 
@@ -159,7 +168,7 @@ export async function generatePDF(options: PDFOptions): Promise<void> {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(80, 90, 100);
-    doc.text('Prepared for:', MARGIN + 6, y + 6);
+    doc.text(`${translations.pdf.preparedFor}:`, MARGIN + 6, y + 6);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(30, 40, 55);
@@ -176,18 +185,18 @@ export async function generatePDF(options: PDFOptions): Promise<void> {
   // SECTION 1 — SYSTEM OVERVIEW
   // =========================================================================
   ensureSpace(60);
-  sectionTitle('System Overview');
+  sectionTitle(translations.pdf.systemOverview);
 
   const overviewItems: [string, string][] = [
-    ['System Size',         `${fmt(inputs.systemSize, 1)} kWp`],
-    ['Installation Cost',   `${sym}${fmt(inputs.systemCost)}`],
-    ['Electricity Price',   `${sym}${fmt(inputs.electricityPrice, 3)} / kWh`],
-    ['Export Tariff',       `${sym}${fmt(inputs.exportTariff, 3)} / kWh`],
-    ['Specific Yield',      `${fmt(inputs.specificYield)} kWh/kWp/yr`],
-    ['Panel Degradation',   `${fmt(inputs.degradationRate, 2)}% / yr`],
-    ['Elec. Inflation',     `${fmt(inputs.electricityInflation, 1)}% / yr`],
-    ['Self-Consumption',    `${inputs.selfConsumption}%`],
-    ['System Lifetime',     `${inputs.systemLifetime} years`],
+    [translations.pdf.systemSize, `${fmt(inputs.systemSize, locale, 1)} kWp`],
+    [translations.pdf.systemCost, `${sym}${fmt(inputs.systemCost, locale)}`],
+    [translations.pdf.electricityPrice, `${sym}${fmt(inputs.electricityPrice, locale, 3)} / kWh`],
+    [translations.pdf.exportTariff, `${sym}${fmt(inputs.exportTariff, locale, 3)} / kWh`],
+    [translations.pdf.specificYield, `${fmt(inputs.specificYield, locale)} kWh/kWp/yr`],
+    [translations.pdf.panelDegradation, `${fmt(inputs.degradationRate, locale, 2)}% / yr`],
+    ['Inflation', `${fmt(inputs.electricityInflation, locale, 1)}% / yr`],
+    [translations.pdf.selfConsumption, `${fmt(inputs.selfConsumption, locale)}%`],
+    [translations.pdf.systemLifetime, `${fmt(inputs.systemLifetime, locale)} ${translations.common.years}`],
   ];
 
   const oColW = CONTENT_W / 3;
@@ -213,15 +222,15 @@ export async function generatePDF(options: PDFOptions): Promise<void> {
   // SECTION 2 — FINANCIAL RESULTS
   // =========================================================================
   ensureSpace(70);
-  sectionTitle('Financial Results');
+  sectionTitle(translations.pdf.financialResults);
 
   const keyResults = [
-    { label: 'Annual Generation', value: `${fmt(results.annualGeneration)} kWh`,     sub: 'Year 1 output',        color: [pr, pg, pb] as [number,number,number] },
-    { label: 'Annual Savings',    value: `${sym}${fmt(results.annualSavings)}`,       sub: 'Year 1 savings',       color: [sr, sg, sb] as [number,number,number] },
-    { label: 'Payback Period',    value: results.paybackPeriod < 100 ? `${fmt(results.paybackPeriod, 1)} yrs` : '> 100 yrs', sub: 'Simple payback', color: [139, 92, 246] as [number,number,number] },
-    { label: 'Total Savings',     value: `${sym}${fmt(results.totalSavings)}`,        sub: `Over ${inputs.systemLifetime} yrs`, color: [pr, pg, pb] as [number,number,number] },
-    { label: 'Net Profit',        value: `${sym}${fmt(results.netProfit)}`,           sub: 'After system cost',    color: [34, 197, 94] as [number,number,number] },
-    { label: 'ROI',               value: `${fmt(results.roi, 0)}%`,                   sub: 'Return on investment', color: [34, 197, 94] as [number,number,number] },
+    { label: translations.pdf.annualGeneration, value: `${fmt(results.annualGeneration, locale)} kWh`, sub: translations.pdf.year1Output, color: [pr, pg, pb] as [number,number,number] },
+    { label: translations.pdf.annualSavings, value: `${sym}${fmt(results.annualSavings, locale)}`, sub: translations.pdf.year1Savings, color: [sr, sg, sb] as [number,number,number] },
+    { label: translations.pdf.paybackPeriod, value: results.paybackPeriod < 100 ? `${fmt(results.paybackPeriod, locale, 1)} ${translations.calc.yr}` : translations.pdf.notAvailable, sub: translations.pdf.simplePayback, color: [139, 92, 246] as [number,number,number] },
+    { label: translations.pdf.totalSavings, value: `${sym}${fmt(results.totalSavings, locale)}`, sub: translations.pdf.overYears.replace('{years}', String(inputs.systemLifetime)), color: [pr, pg, pb] as [number,number,number] },
+    { label: translations.pdf.netProfit, value: `${sym}${fmt(results.netProfit, locale)}`, sub: translations.pdf.afterSystemCost, color: [34, 197, 94] as [number,number,number] },
+    { label: translations.pdf.roi, value: `${fmt(results.roi, locale, 0)}%`, sub: translations.pdf.returnOnInvestment, color: [34, 197, 94] as [number,number,number] },
   ];
 
   const kColW = CONTENT_W / 3;
@@ -263,7 +272,10 @@ export async function generatePDF(options: PDFOptions): Promise<void> {
   doc.setFontSize(9);
   doc.setTextColor(22, 101, 52);
   doc.text(
-    `  CO2 Reduction: ${fmt(results.co2Reduction, 1)} tonnes over ${inputs.systemLifetime} years  (~${Math.round(results.co2Reduction * 45)} trees equivalent)`,
+    `  ${translations.pdf.co2Banner
+      .replace('{value}', fmt(results.co2Reduction, locale, 1))
+      .replace('{years}', String(inputs.systemLifetime))
+      .replace('{trees}', fmt(Math.round(results.co2Reduction * 45), locale))}`,
     MARGIN + 6,
     y + 9
   );
@@ -274,7 +286,7 @@ export async function generatePDF(options: PDFOptions): Promise<void> {
   // =========================================================================
   if (chartImageDataURL) {
     ensureSpace(80);
-    sectionTitle('Cumulative Savings Over System Lifetime');
+    sectionTitle(translations.pdf.savingsChart);
     const chartH = 70;
     ensureSpace(chartH);
     doc.addImage(chartImageDataURL, 'PNG', MARGIN, y, CONTENT_W, chartH);
@@ -285,15 +297,15 @@ export async function generatePDF(options: PDFOptions): Promise<void> {
   // SECTION 4 — FULL YEAR-BY-YEAR BREAKDOWN (multi-page)
   // =========================================================================
   ensureSpace(30);
-  sectionTitle('Year-by-Year Financial Breakdown');
+  sectionTitle(translations.pdf.yearlyBreakdown);
 
   // Table definition — 5 columns
   const tHeaders = [
-    'Year',
-    'Generation (kWh)',
-    `Annual Savings (${sym})`,
-    `Cumul. Net (${sym})`,
-    'Status',
+    translations.pdf.year,
+    translations.pdf.generation,
+    translations.pdf.savings.replace('{symbol}', sym),
+    translations.pdf.cumulative.replace('{symbol}', sym),
+    translations.common.status,
   ];
   const tColW = [18, 42, 48, 48, CONTENT_W - 18 - 42 - 48 - 48];
   const rowH = 7;
@@ -324,7 +336,7 @@ export async function generatePDF(options: PDFOptions): Promise<void> {
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(8);
       doc.setTextColor(130, 140, 150);
-      doc.text('Year-by-Year Breakdown (continued)', MARGIN, y);
+      doc.text(translations.pdf.continued, MARGIN, y);
       y += 6;
       drawTableHeader();
     }
@@ -347,10 +359,10 @@ export async function generatePDF(options: PDFOptions): Promise<void> {
 
     const cells: string[] = [
       String(row.year),
-      fmt(Math.round(row.generation)),
-      fmt(Math.round(row.savings)),
-      (row.cumulativeSavings >= 0 ? '+' : '') + fmt(Math.round(row.cumulativeSavings)),
-      isBreakEven ? 'Break-even' : row.cumulativeSavings >= 0 ? 'Profit' : 'Recovering',
+      fmt(Math.round(row.generation), locale),
+      fmt(Math.round(row.savings), locale),
+      (row.cumulativeSavings >= 0 ? '+' : '') + fmt(Math.round(row.cumulativeSavings), locale),
+      isBreakEven ? translations.pdf.breakEven : row.cumulativeSavings >= 0 ? translations.pdf.profit : translations.pdf.recovering,
     ];
 
     let cx = MARGIN + 2;
@@ -383,12 +395,12 @@ export async function generatePDF(options: PDFOptions): Promise<void> {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(255, 255, 255);
-  doc.text(`Total over ${inputs.systemLifetime} years`, MARGIN + 2, y + 5.5);
+  doc.text(translations.pdf.total.replace('{years}', String(inputs.systemLifetime)), MARGIN + 2, y + 5.5);
   const totalSavingsX = MARGIN + 2 + tColW[0] + tColW[1];
-  doc.text(`${sym}${fmt(Math.round(results.totalSavings))}`, totalSavingsX, y + 5.5);
+  doc.text(`${sym}${fmt(Math.round(results.totalSavings), locale)}`, totalSavingsX, y + 5.5);
   const netX = totalSavingsX + tColW[2];
   doc.text(
-    `+${sym}${fmt(Math.round(results.netProfit))}`,
+    `+${sym}${fmt(Math.round(results.netProfit), locale)}`,
     netX,
     y + 5.5
   );
@@ -398,16 +410,16 @@ export async function generatePDF(options: PDFOptions): Promise<void> {
   // SECTION 5 — ASSUMPTIONS SUMMARY
   // =========================================================================
   ensureSpace(55);
-  sectionTitle('Assumptions & Disclaimers');
+  sectionTitle(translations.pdf.assumptions);
 
-  const assumptions = [
-    `Panel degradation of ${fmt(inputs.degradationRate, 2)}% per year is applied from Year 2 onwards.`,
-    `Electricity price inflation of ${fmt(inputs.electricityInflation, 1)}% per year is compounded annually.`,
-    `Self-consumption ratio of ${inputs.selfConsumption}% — remaining ${100 - inputs.selfConsumption}% exported at ${sym}${fmt(inputs.exportTariff, 3)}/kWh.`,
-    `CO₂ reduction is estimated using a grid emission factor of 0.5 kg CO₂/kWh (global average).`,
-    `Results are indicative estimates based on the inputs provided and actual performance may vary.`,
-    `Savings calculations assume consistent grid usage patterns throughout the system lifetime.`,
-  ];
+  const assumptions = translations.pdf.assumptionsList.map((line) =>
+    line
+      .replace('{degradation}', fmt(inputs.degradationRate, locale, 2))
+      .replace('{inflation}', fmt(inputs.electricityInflation, locale, 1))
+      .replace('{selfConsumption}', fmt(inputs.selfConsumption, locale))
+      .replace('{exported}', fmt(100 - inputs.selfConsumption, locale))
+      .replace('{tariff}', `${sym}${fmt(inputs.exportTariff, locale, 3)}`)
+  );
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
